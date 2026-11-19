@@ -1,4 +1,4 @@
-from app.llm.client import generate, ModelServingError
+from app.orchestration.router import answer_question
 
 def limit_conversation_history(messages, max_turns=10):
     """
@@ -22,18 +22,14 @@ def main():
         if user_input.lower() in ["quit", "exit"]:
             break
 
-        # Appending users input to conversation history
-        messages.append({"role": "user", "content": user_input})
-
         # Get the Simbas reply from the LLM
-        try:
-            assistant_reply = generate(messages)
-        except ModelServingError as e:
-            print(f"Error: {e}")
-            break
+        assistant_reply = answer_question(user_input, history=messages)
+
 
         print(f"Simba: {assistant_reply}")
 
+        # Appending users input to conversation history
+        messages.append({"role": "user", "content": user_input})
         # Appending the assistant's reply to conversation history
         messages.append({"role": "assistant", "content": assistant_reply})
         # Limit the conversation history to the last 10 messages

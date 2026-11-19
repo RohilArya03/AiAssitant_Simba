@@ -149,3 +149,19 @@ def test_answer_question_searches_notes_with_original_question_not_models_rewrit
 
     sent_call = fake_exec.call_args[0][0]
     assert sent_call["function"]["arguments"]["question"] == "what's my grocery list?"
+
+def test_extract_text_tool_call_recovers_name_from_malformed_json():
+    content = '{"name": "search_notes", "parameters": {"question": "what"s my grocery list"}}'
+    result = extract_text_tool_call(content)
+    assert result["function"]["name"] == "search_notes"
+
+def test_answer_question_includes_history_in_model_call():
+    history = [{"role": "user", "content": "hi"}, {"role": "assistant", "content": "Hello!"}]
+    fake_response = {"role": "assistant", "content": "Sure."}
+
+    with patch("app.orchestration.router.generate_with_tools", return_value=fake_response) as fake_call:
+        answer_question("how are you?", history=history)
+
+    sent_messages = fake_call.call_args[0][0]
+    assert sent_messages[:2] == history
+    assert sent_messages[2] == {"role": "user", "content": "how are you?"}

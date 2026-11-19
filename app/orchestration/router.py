@@ -2,6 +2,7 @@ import pkgutil
 import importlib
 import logging
 import json
+import re
 from typing import Optional
 import app.orchestration.tools as tools_package
 from app.llm.client import generate, generate_with_tools, ModelServingError
@@ -41,6 +42,9 @@ def extract_text_tool_call(content: str) -> Optional[dict]:
     try:
         parsed = json.loads(cleaned)
     except json.JSONDecodeError:
+        name_match = re.search(r'"name"\s*:\s*"([^"]+)"', cleaned)
+        if name_match and name_match.group(1) in TOOL_FUNCTIONS:
+            return {"function": {"name": name_match.group(1), "arguments": {}}}
         return None
 
     if not isinstance(parsed, dict):
@@ -70,11 +74,11 @@ def execute_tool_call(tool_call: dict) -> str:
 
 
 
-def answer_question(question: str) -> str:
+def answer_question(question: str, history: Optional[list] = None) -> str:
     """
     Ask the model a question, run any required tool calls, and return the final answer.
     """
-    messages = [{"role": "user", "content": question}]
+    messages = list(history or []) + [{"role": "user", "content": question}]
     
     try:
         response = generate_with_tools(messages, TOOLS)
