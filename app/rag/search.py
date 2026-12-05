@@ -1,3 +1,4 @@
+from app.config import MIN_SIMILARITY
 from app.rag.embeddings import embed_text
 import numpy as np
 
@@ -16,7 +17,7 @@ def cosine_similarity(vec_a: list[float], vec_b: list[float]) -> float:
     return dot_product / (magnitude_a * magnitude_b)
 
 
-def search(question: str, store: list[tuple[str, list[float]]], top_k: int = 3) -> list[str]:
+def search(question: str, store: list[tuple[str, list[float]]], top_k: int = 3, min_score: float = MIN_SIMILARITY) -> list[str]:
     """
     Embeds the question, compares it against every chunk in the store,
     and returns the top_k most similar chunks' text.
@@ -31,4 +32,4 @@ def search(question: str, store: list[tuple[str, list[float]]], top_k: int = 3) 
     # 3. Sort the chunks by similarity in descending order
     similarities.sort(key=lambda x: x[1], reverse=True)
     # 4. Return the top_k most similar chunks' text
-    return [chunk for chunk, _ in similarities[:top_k]]
+    return [chunk for chunk, score in similarities[:top_k] if score >= min_score]

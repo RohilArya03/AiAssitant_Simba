@@ -18,6 +18,14 @@ EVAL_CASES = [
      "expected_contains": ["contractor", "estimate"]},
     {"question": "what's my hyrox training on Thursday?",
      "expected_contains": ["sled", "burpees"]},
+    {"question": "my name is Rohil", "expect_tool": False},
+    {"question": "hello!", "expect_tool": False},
+    {"question": "thanks, that's all", "expect_tool": False},
+    {"question": "good morning", "expect_tool": False},
+    {"question": "how are you?", "expect_tool": False},
+    {"question": "what's the weather like?", "expect_tool": False},
+    {"question": "I'm tired today", "expect_tool": False},
+    {"question": "what should I eat for dinner?", "expect_tool": False},
 ]
 
 seen = {"tool_calls": None, "chunks": None}
@@ -40,13 +48,25 @@ def run_eval():
             seen["chunks"] = None
             with patch("app.orchestration.router.generate_with_tools", side_effect=spy_generate_with_tools), \
                  patch("app.orchestration.tools.search_notes.run_rag_pipeline", side_effect=run_on_fixture):
-                answer = answer_question(case["question"])
+                    answer = answer_question(case["question"])
 
-            if answer and all(x in answer.lower() for x in case["expected_contains"]):
+            expect_tool = case.get("expect_tool", True)
+
+            if expect_tool:
+                passed = bool(answer) and all(x in answer.lower() for x in case["expected_contains"])
+            else:
+                passed = not seen["chunks"] and bool(answer) and "notes" not in answer.lower()
+
+            if passed:
                 outcomes["pass"] += 1
                 continue
 
-            if seen["tool_calls"] is None:
+            if not expect_tool:
+                if seen["tool_calls"] is None:
+                    label = "no tool, answer mentions notes"
+                else:
+                    label = "tool called, answer mentions notes"
+            elif seen["tool_calls"] is None:
                 label = "no tool call"
             elif seen["chunks"] is None:
                 label = "tool call made, pipeline never ran (bad args?)"

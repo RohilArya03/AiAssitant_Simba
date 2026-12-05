@@ -23,4 +23,7 @@ def execute(question: str) -> list[str]:
     Thin wrapper matching the tool's declared parameter name,
     so the router can call it generically regardless of the underlying function's real name.
     """
-    return run_rag_pipeline(question)
+    results = run_rag_pipeline(question)
+    if not results:
+        return ["No relevant notes found."]
+    return results

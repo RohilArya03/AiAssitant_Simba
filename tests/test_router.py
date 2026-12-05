@@ -8,6 +8,8 @@ from app.orchestration.router import extract_text_tool_call
 
 import logging
 
+from app.orchestration.tools.search_notes import execute
+
 logging.basicConfig(level=logging.ERROR)
 
 def test_execute_tool_call_unregistered_tool():
@@ -163,5 +165,38 @@ def test_answer_question_includes_history_in_model_call():
         answer_question("how are you?", history=history)
 
     sent_messages = fake_call.call_args[0][0]
-    assert sent_messages[:2] == history
-    assert sent_messages[2] == {"role": "user", "content": "how are you?"}
+    assert sent_messages[1:3] == history
+    assert sent_messages[3] == {"role": "user", "content": "how are you?"}
+
+def test_build_synthesis_messages_includes_history_between_system_and_question():
+    history = [{"role": "user", "content": "my name is Rohil"},
+               {"role": "assistant", "content": "Nice to meet you, Rohil."}]
+    messages = build_synthesis_messages("what's my name?", ["Grocery list: milk."], history=history)
+
+    assert messages[0]["role"] == "system"
+    assert messages[1:3] == history
+    assert "what's my name?" in messages[-1]["content"]
+
+
+def test_answer_question_passes_history_to_synthesis():
+    history = [{"role": "user", "content": "my name is Rohil"},
+               {"role": "assistant", "content": "Nice to meet you, Rohil."}]
+    fake_response = {
+        "role": "assistant",
+        "content": "",
+        "tool_calls": [{"function": {"name": "search_notes", "arguments": {"question": "x"}}}]
+    }
+
+    with patch("app.orchestration.router.generate_with_tools", return_value=fake_response), \
+         patch("app.orchestration.router.execute_tool_call", return_value="Grocery list: milk."), \
+         patch("app.orchestration.router.generate", return_value="ok") as fake_generate:
+        answer_question("what's my name?", history=history)
+
+    sent_messages = fake_generate.call_args[0][0]
+    assert history[0] in sent_messages
+
+def test_search_notes_reports_when_nothing_relevant():
+    with patch("app.orchestration.tools.search_notes.run_rag_pipeline", return_value=[]):
+        result = execute("hello!")
+
+    assert result == ["No relevant notes found."]

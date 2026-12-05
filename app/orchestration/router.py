@@ -11,6 +11,16 @@ TOOLS = []
 TOOL_FUNCTIONS = {}
 TOOL_DEFINITIONS = {}
 
+TOOL_DECISION_PROMPT = (
+    "You are Simba, a personal voice assistant. "
+    "Use the search_notes tool for anything the user has written down or saved, "
+    "such as grocery lists, appointments, bills and due dates, reminders, or recipes. "
+    "Use the get_current_time tool only when the user asks for the current time or date. "
+    "For greetings, thanks, goodbyes, small talk, and statements the user makes about themselves, "
+    "do not use any tool: reply directly with a short, friendly answer. "
+    "Use the conversation so far to answer questions about what the user has already told you."
+)
+
 for _, module_name, _ in pkgutil.iter_modules(tools_package.__path__):
     module = importlib.import_module(f"app.orchestration.tools.{module_name}")
     
@@ -22,20 +32,21 @@ for _, module_name, _ in pkgutil.iter_modules(tools_package.__path__):
         TOOL_FUNCTIONS[tool_def["function"]["name"]] = tool_execute
         TOOL_DEFINITIONS[tool_def["function"]["name"]] = tool_def
 
-def build_synthesis_messages(question: str, results: list) -> list:
+def build_synthesis_messages(question: str, results: list, history: list = None) -> list:
     """
     Build a list of messages for the model to synthesize a final answer.
     """
     system_prompt = "The notes belong to the user. Answer the question based on the provided notes. " \
     "Do not say you can not access the notes and do not ask for more details when the answer is in the notes. " \
-    "If the notes do not have the information needed, say so."  # your instruction text
+    "If the notes do not have the information needed, check history and if that does not have it, say so. " \
+    "If the user's message is not a question about the notes, ignore the notes and just respond naturally."  # your instruction text
     notes = "\n".join(results)     # all results as one string
     user_prompt = f"Notes:\n{notes}\n\nQuestion: {question}"
 
-    return [
-        {"role": "system", "content": system_prompt},
-        {"role": "user", "content": user_prompt},
-    ]
+    messages = [{"role": "system", "content": system_prompt}]
+    messages.extend(history or [])
+    messages.append({"role": "user", "content": user_prompt})
+    return messages
 
 def extract_text_tool_call(content: str) -> Optional[dict]:
     cleaned = content.replace("\\'", "'")  # model wrote \' which is invalid JSON
@@ -78,7 +89,7 @@ def answer_question(question: str, history: Optional[list] = None) -> str:
     """
     Ask the model a question, run any required tool calls, and return the final answer.
     """
-    messages = list(history or []) + [{"role": "user", "content": question}]
+    messages = [{"role": "system", "content": TOOL_DECISION_PROMPT}] + list(history or []) + [{"role": "user", "content": question}]
     
     try:
         response = generate_with_tools(messages, TOOLS)
@@ -109,7 +120,7 @@ def answer_question(question: str, history: Optional[list] = None) -> str:
         
         if any_needs_synthesis:
             try:
-                final_response = generate(build_synthesis_messages(question, collected_results))
+                final_response = generate(build_synthesis_messages(question, collected_results, history))
                 return final_response
             except ModelServingError as e:
                 return f"Sorry, I'm having trouble right now: {e}"
