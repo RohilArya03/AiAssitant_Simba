@@ -38,7 +38,7 @@ def add_piece(piece: str, chunks: list[str], current_chunk: str, max_chunk_size:
     return current_chunk
 
 
-def pack_paragraphs(paragraphs: list[str], max_chunk_size: int = 500) -> list[str]:
+def pack_paragraphs(paragraphs: list[str], max_chunk_size: int = 500, merge_paragraphs: bool = True) -> list[str]:
     """
     Pack paragraphs into chunks no larger than max_chunk_size.
     """
@@ -52,6 +52,10 @@ def pack_paragraphs(paragraphs: list[str], max_chunk_size: int = 500) -> list[st
                 current_chunk = add_piece(sentence, chunks, current_chunk, max_chunk_size)
         else:
             current_chunk = add_piece(paragraph, chunks, current_chunk, max_chunk_size)
+
+        if not merge_paragraphs and current_chunk:
+            chunks.append(current_chunk)
+            current_chunk = ""
 
     if current_chunk:
         chunks.append(current_chunk)

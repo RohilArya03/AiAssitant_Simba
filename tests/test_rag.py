@@ -1,4 +1,5 @@
 from unittest.mock import patch
+from app.rag.chunker import pack_paragraphs
 from app.rag.pipeline import run_rag_pipeline
 from app.rag.vector_store import build_vector_store
 from app.rag.search import search
@@ -34,3 +35,10 @@ def test_search_drops_chunks_below_min_score():
         results = search("question", store, top_k=5, min_score=0.5)
 
     assert results == ["relevant"]
+
+def test_pack_paragraphs_keeps_notes_separate_when_merge_disabled():
+    notes = ["Rent is due on the 1st.", "Grocery list: milk, eggs."]
+
+    chunks = pack_paragraphs(notes, max_chunk_size=500, merge_paragraphs=False)
+
+    assert chunks == notes

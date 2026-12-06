@@ -6,7 +6,7 @@ from app.rag.search import cosine_similarity
 from app.config import CHUNK_SIZE
 
 raw = read_notes_file("eval/fixtures/test_notes.txt")
-chunks = pack_paragraphs(split_into_paragraphs(raw), max_chunk_size=CHUNK_SIZE)
+chunks = pack_paragraphs(split_into_paragraphs(raw), max_chunk_size=CHUNK_SIZE, merge_paragraphs=False)
 store = build_vector_store(chunks, "eval_store.pkl")
 
 QUESTIONS = [
@@ -23,6 +23,8 @@ QUESTIONS = [
     "what's the weather like?",
     "I'm tired today",
     "what should I eat for dinner?",
+    "Once in my grocery list",
+    "what's in my grocery list"
 ]
 
 for q in QUESTIONS:

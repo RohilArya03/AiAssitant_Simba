@@ -13,7 +13,7 @@ def run_rag_pipeline(question: str, notes_file_path: str = NOTES_FILE_PATH, stor
     """
     raw_text = read_notes_file(notes_file_path)
     paragraphs = split_into_paragraphs(raw_text)
-    chunks = pack_paragraphs(paragraphs, max_chunk_size=CHUNK_SIZE)
+    chunks = pack_paragraphs(paragraphs, max_chunk_size=CHUNK_SIZE, merge_paragraphs=False)
     store = build_vector_store(chunks, store_filename)
     top_results = search(question, store, top_k=5)
     if not top_results:
