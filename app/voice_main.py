@@ -1,5 +1,6 @@
 from app.conversation import handle_turn
 from app.voice.recorder import record_audio
+from app.voice.speaker import speak
 from app.voice.transcriber import transcribe
 
 AUDIO_PATH = "recording.wav"
@@ -21,6 +22,7 @@ def main():
 
         print(f"You said: {text}")
         reply, messages = handle_turn(text, messages)
+        speak(reply)
         print(f"Simba: {reply}")
 
 

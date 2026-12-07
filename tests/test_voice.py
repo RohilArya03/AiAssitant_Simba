@@ -1,7 +1,9 @@
 from unittest.mock import patch
+from app.voice.endpoint import EndpointDetector
 from app.voice.recorder import record_audio
 from unittest.mock import MagicMock, patch
 from app.voice import transcriber
+from app.voice.speaker import speak
 
 
 def test_record_audio_records_mono_16khz_and_saves_to_path():
@@ -28,3 +30,48 @@ def test_transcribe_joins_and_cleans_segment_text():
         result = transcriber.transcribe("any.wav")
 
     assert result == "Hello world"
+
+def test_speak_sends_text_to_say_on_stdin():
+    with patch("app.voice.speaker.subprocess.run") as fake_run:
+        speak("Rent is due on the 1st.")
+
+    fake_run.assert_called_once_with(
+        ["say"], input="Rent is due on the 1st.", text=True, check=True
+    )
+
+def test_speak_does_nothing_for_empty_text():
+    with patch("app.voice.speaker.subprocess.run") as fake_run:
+        speak("   ")
+
+    fake_run.assert_not_called()
+
+def test_detector_stops_after_speech_then_silence():
+    detector = EndpointDetector(threshold=0.02, silence_seconds=1.0)
+
+    assert detector.update(0.1, 0.5) is False   # speech
+    assert detector.update(0.0, 0.5) is False   # 0.5 s of silence
+    assert detector.update(0.0, 0.5) is True    # 1.0 s of silence: stop
+
+def test_detector_ignores_short_pause_mid_sentence():
+    detector = EndpointDetector(threshold=0.02, silence_seconds=1.0)
+
+    assert detector.update(0.1, 0.5) is False
+    assert detector.update(0.0, 0.5) is False   # short pause
+    assert detector.update(0.1, 0.5) is False   # speech resumes, silence resets
+    assert detector.update(0.0, 0.5) is False   # only 0.5 s of silence again
+    assert detector.update(0.0, 0.5) is True    # now 1.0 s
+
+
+def test_detector_stops_at_max_seconds_even_if_still_speaking():
+    detector = EndpointDetector(threshold=0.02, max_seconds=2.0)
+
+    assert detector.update(0.1, 1.0) is False
+    assert detector.update(0.1, 1.0) is True
+
+
+def test_detector_gives_up_if_no_speech_starts():
+    detector = EndpointDetector(threshold=0.02, no_speech_timeout=3.0)
+
+    for _ in range(5):
+        assert detector.update(0.0, 0.5) is False   # 2.5 s, no speech yet
+    assert detector.update(0.0, 0.5) is True        # 3.0 s: give up
