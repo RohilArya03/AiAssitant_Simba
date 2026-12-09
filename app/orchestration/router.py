@@ -18,7 +18,11 @@ TOOL_DECISION_PROMPT = (
     "Use the get_current_time tool only when the user asks for the current time or date. "
     "For greetings, thanks, goodbyes, small talk, and statements the user makes about themselves, "
     "do not use any tool: reply directly with a short, friendly answer. "
-    "Use the conversation so far to answer questions about what the user has already told you."
+    "Use the conversation so far to answer questions about what the user has already told you. "
+    "Reply in one or two short sentences, as if spoken aloud. Never mention tools or functions. "
+    "Right now you can only search the user's saved notes and tell the current time or date. "
+    "If the user asks for something else, like controlling a device or looking up live information, say briefly that you can't do that yet, and don't mention notes, tools or searching. "
+    "If the message is unclear or just a single word, reply with a short friendly prompt like asking what they need, and don't use a tool. "
 )
 
 for _, module_name, _ in pkgutil.iter_modules(tools_package.__path__):
@@ -89,6 +93,7 @@ def answer_question(question: str, history: Optional[list] = None) -> str:
     """
     Ask the model a question, run any required tool calls, and return the final answer.
     """
+
     messages = [{"role": "system", "content": TOOL_DECISION_PROMPT}] + list(history or []) + [{"role": "user", "content": question}]
     
     try:
@@ -100,8 +105,26 @@ def answer_question(question: str, history: Optional[list] = None) -> str:
         text_call = extract_text_tool_call(response.get("content", ""))
         if text_call:
             response["tool_calls"] = [text_call]
-    
+
+    filetered_tool_calls = []
+    for tool_call in response.get("tool_calls", []):
+        tool_name = tool_call["function"]["name"]
+        if tool_name == "get_current_time" and not is_time_question(question):
+            continue
+        filetered_tool_calls.append(tool_call)
+
+    if response.get("tool_calls") and not filetered_tool_calls:
+        try:
+            return generate(messages)
+        except ModelServingError as e:
+            return f"Sorry, I'm having trouble right now: {e}"
+
+    if filetered_tool_calls:                                   # A
+        response["tool_calls"] = filetered_tool_calls
     messages.append(response)
+
+    if not response.get("tool_calls"):
+        return response.get("content", "")
     
     if "tool_calls" in response:
         any_needs_synthesis = False
@@ -129,3 +152,18 @@ def answer_question(question: str, history: Optional[list] = None) -> str:
             return "\n".join(collected_results)
     else:
         return response["content"]
+
+
+def is_time_question(question: str) -> bool:
+    question_lower = question.lower()
+    time_patterns = [
+        r"\bwhat time\b",
+        r"\bthe time\b",
+        r"\bthe date\b",
+        r"\bwhat day\b",
+        r"\btoday's date\b"
+    ]
+    for pattern in time_patterns:
+        if re.search(pattern, question_lower):
+            return True
+    return False

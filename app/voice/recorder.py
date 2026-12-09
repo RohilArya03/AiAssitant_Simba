@@ -1,5 +1,15 @@
+import queue
 import sounddevice as sd
+import numpy as np
 from scipy.io.wavfile import write
+
+from app.voice.endpoint import EndpointDetector, compute_threshold
+
+SAMPLE_RATE = 16000
+BLOCK_SIZE = 1600            # 100 ms
+BLOCK_SECONDS = 0.1
+SKIP_BLOCKS = 3              # startup artifact
+CALIBRATION_BLOCKS = 10      # first 1 s: measure the room
 
 
 def record_audio(seconds,path):
@@ -8,4 +18,44 @@ def record_audio(seconds,path):
     recording = sd.rec(int(seconds * fs), samplerate=fs, channels=1, dtype='int16')
     sd.wait()  # Wait until recording is finished
     write(path, fs, recording)  # Save as WAV file
+    print(f"Recording saved to {path}")
+
+
+def block_rms(block) -> float:
+    """Compute the RMS loudness of a block of int16 audio samples (0 to 1)."""
+    samples = block.astype("float32") / 32768
+    return float(np.sqrt(np.mean(samples ** 2)))
+
+def record_until_silence(path: str) -> None:
+    """Record from the mic until the speaker stops talking, then save a WAV file."""
+    audio_queue = queue.Queue()
+
+    def callback(indata, frames, time_info, status):
+        audio_queue.put(indata.copy())     # copy: sounddevice reuses the buffer
+
+    blocks = []
+    readings = []
+    detector = None
+
+    print("Listening...")
+    with sd.InputStream(samplerate=SAMPLE_RATE, channels=1, dtype="int16",
+                        blocksize=BLOCK_SIZE, callback=callback):
+        while True:
+            block = audio_queue.get()
+            blocks.append(block)
+            rms = block_rms(block)
+
+            if len(blocks) <= CALIBRATION_BLOCKS:
+                if len(blocks) > SKIP_BLOCKS:
+                    readings.append(rms)
+                if len(blocks) == CALIBRATION_BLOCKS:
+                    threshold = compute_threshold(readings)
+                    detector = EndpointDetector(threshold)
+                    print(f"Calibrated threshold: {threshold:.4f}")
+                continue
+            else:
+                if detector.update(rms, BLOCK_SECONDS):
+                    break
+    audio_data = np.concatenate(blocks, axis=0)
+    write(path, SAMPLE_RATE, audio_data)
     print(f"Recording saved to {path}")

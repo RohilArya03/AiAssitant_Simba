@@ -1,6 +1,9 @@
 from unittest.mock import patch
-from app.voice.endpoint import EndpointDetector
-from app.voice.recorder import record_audio
+
+import pytest
+import numpy as np
+from app.voice.endpoint import EndpointDetector, compute_threshold
+from app.voice.recorder import block_rms, record_audio
 from unittest.mock import MagicMock, patch
 from app.voice import transcriber
 from app.voice.speaker import speak
@@ -75,3 +78,13 @@ def test_detector_gives_up_if_no_speech_starts():
     for _ in range(5):
         assert detector.update(0.0, 0.5) is False   # 2.5 s, no speech yet
     assert detector.update(0.0, 0.5) is True        # 3.0 s: give up
+
+def test_threshold_is_a_multiple_of_the_quiet_level():
+    readings = [0.003, 0.003, 0.003, 0.003, 0.01, 0.01, 0.01, 0.01, 0.01, 0.01]
+
+    assert compute_threshold(readings, factor=1.5) == pytest.approx(0.0045)
+
+def test_block_rms_of_constant_signal():
+    block = np.full((1600, 1), 16384, dtype="int16")   # half of full scale
+
+    assert block_rms(block) == pytest.approx(0.5)

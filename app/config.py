@@ -6,3 +6,4 @@ NOTE_STORE_PATH = "notes_store.pkl"
 NOTES_FILE_PATH = "data/notes/my_notes.txt"
 CHUNK_SIZE = 500
 MIN_SIMILARITY = 0.35
+DEFAULT_THRESHOLD = 0.05

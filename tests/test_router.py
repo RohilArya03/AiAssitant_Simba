@@ -1,10 +1,11 @@
-from app.orchestration.router import execute_tool_call
+from app.orchestration.router import execute_tool_call, is_time_question
 from unittest.mock import patch
 from app.orchestration.router import answer_question
 from app.llm.client import ModelServingError
 from app.orchestration.router import TOOL_FUNCTIONS
 from app.orchestration.router import build_synthesis_messages
 from app.orchestration.router import extract_text_tool_call
+import pytest
 
 import logging
 
@@ -66,7 +67,7 @@ def test_answer_question_combines_multiple_non_synthesis_tool_results():
     
     with patch("app.orchestration.router.generate_with_tools", return_value=fake_response), \
          patch("app.orchestration.router.execute_tool_call", side_effect=["Result A", "Result B"]):
-        result = answer_question("...")
+        result = answer_question("What time is it?")
     
     assert "Result A" in result
     assert "Result B" in result
@@ -200,3 +201,19 @@ def test_search_notes_reports_when_nothing_relevant():
         result = execute("hello!")
 
     assert result == ["No relevant notes found."]
+
+@pytest.mark.parametrize("question", [
+    "what time is it",
+    "what's today's date",
+    # add the other two
+])
+def test_is_time_question_true(question):
+    assert is_time_question(question) is True
+
+@pytest.mark.parametrize("question", [
+    "thanks, that's all",
+    "I'm tired today",
+    # add the other four
+])
+def test_is_time_question_false(question):
+    assert is_time_question(question) is False
