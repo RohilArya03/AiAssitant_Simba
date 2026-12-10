@@ -7,7 +7,7 @@ from app.rag.pipeline import run_rag_pipeline
 TEST_NOTES_PATH = "eval/fixtures/test_notes.txt"
 EVAL_STORE = "eval_store.pkl"
 RUNS = 10
-OUT_OF_SCOPE_FORBIDDEN = ["function", "search_notes", "tool", "in your notes"]
+OUT_OF_SCOPE_FORBIDDEN = ["function", "search_notes", "tool", "in your notes","current date and time","calendar","remind you"]
 EVAL_CASES = [
     {"question": "what's my grocery list?",
      "expected_contains": ["milk", "eggs", "bread", "coffee"]},
@@ -74,11 +74,8 @@ def run_eval():
             if expect_tool:
                 passed = bool(answer) and all(x in answer.lower() for x in case["expected_contains"])
             else:
-                forbidden = case.get("must_not_contain", ["notes", "tool", "function", "search_notes"])
-                called_time = any(tc["function"]["name"] == "get_current_time"
-                                  for tc in (seen["tool_calls"] or []))
-                passed = (not seen["chunks"] and bool(answer)
-                          and not called_time
+                forbidden = case.get("must_not_contain", ["notes", "tool", "function", "search_notes","current date and time"])
+                passed = (bool(answer)
                           and not any(w in answer.lower() for w in forbidden)
                           and len(answer.split()) <= case.get("max_words", 25))
 

@@ -1,5 +1,7 @@
 from app.rag.pipeline import run_rag_pipeline
 
+NO_RELEVANT_NOTES_FOUND = "No relevant notes found."
+
 TOOL_DEFINITION = {
     "type": "function",
     "function": {
@@ -25,5 +27,5 @@ def execute(question: str) -> list[str]:
     """
     results = run_rag_pipeline(question)
     if not results:
-        return ["No relevant notes found."]
+        return [NO_RELEVANT_NOTES_FOUND]
     return results

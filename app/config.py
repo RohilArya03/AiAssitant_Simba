@@ -7,3 +7,7 @@ NOTES_FILE_PATH = "data/notes/my_notes.txt"
 CHUNK_SIZE = 500
 MIN_SIMILARITY = 0.35
 DEFAULT_THRESHOLD = 0.05
+MIN_THRESHOLD = 0.004
+MAX_THRESHOLD = 0.008
+VOICE = "Samantha"
+VOICE_RATE = 190   # words per minute; lower is slower

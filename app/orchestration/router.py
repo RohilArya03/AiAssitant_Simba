@@ -6,6 +6,7 @@ import re
 from typing import Optional
 import app.orchestration.tools as tools_package
 from app.llm.client import generate, generate_with_tools, ModelServingError
+from app.orchestration.tools.search_notes import NO_RELEVANT_NOTES_FOUND
 
 TOOLS = []
 TOOL_FUNCTIONS = {}
@@ -95,6 +96,7 @@ def answer_question(question: str, history: Optional[list] = None) -> str:
     """
 
     messages = [{"role": "system", "content": TOOL_DECISION_PROMPT}] + list(history or []) + [{"role": "user", "content": question}]
+    base_messages = messages.copy()
     
     try:
         response = generate_with_tools(messages, TOOLS)
@@ -140,7 +142,11 @@ def answer_question(question: str, history: Optional[list] = None) -> str:
 
             if TOOL_DEFINITIONS.get(tool_name, {}).get("needs_synthesis", True):
                 any_needs_synthesis = True
-        
+        if collected_results and all(res == NO_RELEVANT_NOTES_FOUND for res in collected_results):
+            try:
+                return generate(base_messages)
+            except ModelServingError as e:
+                return f"Sorry, I'm having trouble right now: {e}"
         if any_needs_synthesis:
             try:
                 final_response = generate(build_synthesis_messages(question, collected_results, history))

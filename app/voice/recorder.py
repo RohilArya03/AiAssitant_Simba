@@ -4,6 +4,7 @@ import numpy as np
 from scipy.io.wavfile import write
 
 from app.voice.endpoint import EndpointDetector, compute_threshold
+from app.voice.speaker import play_ready_cue
 
 SAMPLE_RATE = 16000
 BLOCK_SIZE = 1600            # 100 ms
@@ -37,7 +38,8 @@ def record_until_silence(path: str) -> None:
     readings = []
     detector = None
 
-    print("Listening...")
+    print("Getting Ready...")
+    play_ready_cue()
     with sd.InputStream(samplerate=SAMPLE_RATE, channels=1, dtype="int16",
                         blocksize=BLOCK_SIZE, callback=callback):
         while True:
@@ -52,6 +54,7 @@ def record_until_silence(path: str) -> None:
                     threshold = compute_threshold(readings)
                     detector = EndpointDetector(threshold)
                     print(f"Calibrated threshold: {threshold:.4f}")
+                    print("Listening...")
                 continue
             else:
                 if detector.update(rms, BLOCK_SECONDS):

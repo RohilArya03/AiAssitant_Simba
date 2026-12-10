@@ -1,12 +1,13 @@
-from app.config import DEFAULT_THRESHOLD
+from app.config import DEFAULT_THRESHOLD, MAX_THRESHOLD, MIN_THRESHOLD
 
 def compute_threshold(readings: list, factor: float = 1.5, quantile: float = 0.3) -> float:
-        """Pick a speech threshold relative to the quiet-room level in the readings."""
-        if not readings:
-            return DEFAULT_THRESHOLD
-        ordered = sorted(readings)
-        noise_floor = ordered[int(len(ordered) * quantile)]
-        return noise_floor * factor
+    """Pick a speech threshold relative to the quiet-room level in the readings."""
+    if not readings:
+        return DEFAULT_THRESHOLD
+    ordered = sorted(readings)
+    noise_floor = ordered[int(len(ordered) * quantile)]
+    threshold = noise_floor * factor
+    return max(MIN_THRESHOLD, min(MAX_THRESHOLD, threshold))
 
 class EndpointDetector:
     """Decides when a spoken phrase has ended, from a stream of loudness readings."""

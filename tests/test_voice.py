@@ -1,12 +1,14 @@
+import subprocess
 from unittest.mock import patch
 
 import pytest
 import numpy as np
+from app.config import MAX_THRESHOLD, MIN_THRESHOLD, VOICE, VOICE_RATE
 from app.voice.endpoint import EndpointDetector, compute_threshold
 from app.voice.recorder import block_rms, record_audio
 from unittest.mock import MagicMock, patch
 from app.voice import transcriber
-from app.voice.speaker import speak
+from app.voice.speaker import READY_CUE_PATH, play_ready_cue, speak
 
 
 def test_record_audio_records_mono_16khz_and_saves_to_path():
@@ -39,7 +41,8 @@ def test_speak_sends_text_to_say_on_stdin():
         speak("Rent is due on the 1st.")
 
     fake_run.assert_called_once_with(
-        ["say"], input="Rent is due on the 1st.", text=True, check=True
+        ["say", "-v", VOICE, "-r", str(VOICE_RATE)],
+        input="Rent is due on the 1st.", text=True, check=True
     )
 
 def test_speak_does_nothing_for_empty_text():
@@ -88,3 +91,22 @@ def test_block_rms_of_constant_signal():
     block = np.full((1600, 1), 16384, dtype="int16")   # half of full scale
 
     assert block_rms(block) == pytest.approx(0.5)
+
+def test_compute_threshold_never_below_minimum():
+    assert compute_threshold([0.0001] * 10) == MIN_THRESHOLD
+
+def test_compute_threshold_never_above_maximum():
+    assert compute_threshold([0.05] * 10) == MAX_THRESHOLD
+
+def test_compute_threshold_unchanged_inside_range():
+    assert compute_threshold([0.004] * 10) == pytest.approx(0.004 * 1.5)
+
+def test_play_ready_cue_plays_the_cue_sound():
+    with patch("app.voice.speaker.subprocess.run") as mock_run:
+        play_ready_cue()
+    mock_run.assert_called_once_with(["afplay", READY_CUE_PATH], check=True)
+
+def test_play_ready_cue_does_not_raise_when_playback_fails():
+    with patch("app.voice.speaker.subprocess.run",
+               side_effect=subprocess.CalledProcessError(1, "afplay")):
+        play_ready_cue()

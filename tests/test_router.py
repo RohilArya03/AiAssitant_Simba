@@ -1,4 +1,4 @@
-from app.orchestration.router import execute_tool_call, is_time_question
+from app.orchestration.router import TOOL_DECISION_PROMPT, execute_tool_call, is_time_question
 from unittest.mock import patch
 from app.orchestration.router import answer_question
 from app.llm.client import ModelServingError
@@ -217,3 +217,20 @@ def test_is_time_question_true(question):
 ])
 def test_is_time_question_false(question):
     assert is_time_question(question) is False
+
+def test_answer_question_falls_back_to_plain_reply_when_search_finds_nothing():
+    fake_response = {
+        "role": "assistant",
+        "content": "",
+        "tool_calls": [{"function": {"name": "search_notes", "arguments": {"question": "Whats the latest news?"}}}]
+    }
+    
+    with patch("app.orchestration.router.generate_with_tools", return_value=fake_response), \
+         patch("app.orchestration.router.execute_tool_call", return_value="No relevant notes found."), \
+         patch("app.orchestration.router.generate", return_value="Sorry, I can't do that yet.") as mock_generate:
+        result = answer_question("Whats the latest news?")
+    
+    assert "Sorry, I can't do that yet." in result
+    mock_generate.assert_called_once()
+    assert mock_generate.call_args[0][0][0]["content"] == TOOL_DECISION_PROMPT
+    assert all(msg["role"] != "tool" for msg in mock_generate.call_args[0][0])
