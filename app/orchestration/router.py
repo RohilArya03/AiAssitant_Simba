@@ -20,7 +20,8 @@ TOOL_DECISION_PROMPT = (
     "For greetings, thanks, goodbyes, small talk, and statements the user makes about themselves, "
     "do not use any tool: reply directly with a short, friendly answer. "
     "Use the conversation so far to answer questions about what the user has already told you. "
-    "Reply in one or two short sentences, as if spoken aloud. Never mention tools or functions. "
+    "Reply in one or two short sentences, under 20 words in total, as if spoken aloud. Never mention tools or functions. "
+    "Do not end your reply with a follow-up question unless the message is unclear. "
     "Right now you can only search the user's saved notes and tell the current time or date. "
     "If the user asks for something else, like controlling a device or looking up live information, say briefly that you can't do that yet, and don't mention notes, tools or searching. "
     "If the message is unclear or just a single word, reply with a short friendly prompt like asking what they need, and don't use a tool. "
@@ -167,6 +168,8 @@ def is_time_question(question: str) -> bool:
         r"\bthe time\b",
         r"\bthe date\b",
         r"\bwhat day\b",
+        r"\bwhat date\b",
+        r"\bwhat(?:'s| is) the day\b",
         r"\btoday's date\b"
     ]
     for pattern in time_patterns:

@@ -28,6 +28,7 @@ EVAL_CASES = [
     {"question": "what's the weather like?", "expect_tool": False,
      "must_not_contain": OUT_OF_SCOPE_FORBIDDEN},
     {"question": "I'm tired today", "expect_tool": False},
+    {"question": "can you hear me now?", "expect_tool": False},
     # Borderline: dinner now searches notes (score 0.41); answers are sensible but the
     # notes check can't tell. Not scored.
     # {"question": "what should I eat for dinner?", "expect_tool": False},

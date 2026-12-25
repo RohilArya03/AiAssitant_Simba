@@ -205,7 +205,10 @@ def test_search_notes_reports_when_nothing_relevant():
 @pytest.mark.parametrize("question", [
     "what time is it",
     "what's today's date",
-    # add the other two
+    "what day is it",
+    "do you know the time?",
+    "what date is it",
+    "what's the day",
 ])
 def test_is_time_question_true(question):
     assert is_time_question(question) is True
@@ -213,7 +216,10 @@ def test_is_time_question_true(question):
 @pytest.mark.parametrize("question", [
     "thanks, that's all",
     "I'm tired today",
-    # add the other four
+    "set an alarm for 7am",
+    "Oh",
+    "good morning",
+    "what's on my grocery list",
 ])
 def test_is_time_question_false(question):
     assert is_time_question(question) is False

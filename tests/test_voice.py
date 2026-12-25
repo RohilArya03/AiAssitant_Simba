@@ -1,3 +1,4 @@
+import queue
 import subprocess
 from unittest.mock import patch
 
@@ -9,6 +10,7 @@ from app.voice.recorder import block_rms, record_audio
 from unittest.mock import MagicMock, patch
 from app.voice import transcriber
 from app.voice.speaker import READY_CUE_PATH, play_ready_cue, speak
+from app.voice.recorder import drain_queue,record_from_queue,calibrate_from_queue
 
 
 def test_record_audio_records_mono_16khz_and_saves_to_path():
@@ -110,3 +112,77 @@ def test_play_ready_cue_does_not_raise_when_playback_fails():
     with patch("app.voice.speaker.subprocess.run",
                side_effect=subprocess.CalledProcessError(1, "afplay")):
         play_ready_cue()
+
+def test_drain_queue_empties_queue():
+    # This test ensures that after playing the ready cue, the audio queue is drained.
+    # We'll simulate the audio queue and check that it's empty after calling play_ready_cue.
+    q = queue.Queue()
+    q.put("1")
+    q.put("2")  # Simulate two items in the queue
+
+    drain_queue(q)
+
+    # After playing the cue, we expect the queue to be drained
+    assert q.empty()
+
+def test_drain_queue_on_empty_queue_does_not_raise():
+    # This test ensures that if the audio queue is already empty, it remains empty after calling play_ready_cue.
+    q = queue.Queue()  # Create an empty queue
+    
+    drain_queue(q)
+
+    # After playing the cue, we expect the queue to still be empty
+    assert q.empty()
+
+def test_record_from_queue_stops_after_speech_ends():
+    q = queue.Queue()
+    speech = np.full((1600, 1), 3000, dtype=np.int16)
+    silence = np.zeros((1600, 1), dtype=np.int16)
+    q.put(speech)
+    q.put(speech)
+    q.put(speech)
+    q.put(speech)
+    q.put(speech)
+    q.put(silence)
+    q.put(silence)
+    q.put(silence)
+    q.put(silence)
+    q.put(silence)
+    q.put(silence)
+    q.put(silence)
+    q.put(silence)
+    q.put(silence)
+    q.put(silence)
+    q.put(silence)
+    q.put(silence)
+    q.put(silence)
+    q.put(silence)
+    q.put(silence)
+    # put 5 speech blocks in the queue
+    # put 15 silence blocks in the queue
+
+    audio = record_from_queue(q, 0.006)
+
+    # assert audio is not empty (hint: len(audio) > 0)
+    # assert some silence blocks were left unread (hint: q.qsize())
+    assert len(audio) > 0
+    assert q.qsize() > 0
+
+def test_calibrate_from_queue_skips_startup_blocks():
+    q = queue.Queue()
+    dead = np.zeros((1600, 1), dtype=np.int16)
+    quiet = np.full((1600, 1), 108, dtype=np.int16)
+    q.put(dead)
+    q.put(dead)
+    q.put(dead)
+    for _ in range(12):
+        q.put(quiet)
+    # put 3 dead blocks in the queue
+    # put 12 quiet blocks in the queue (15 blocks in total)
+
+    threshold = calibrate_from_queue(q)
+
+    # assert threshold is about 0.005 (hint: pytest.approx(0.005, abs=0.0005))
+    # assert 5 blocks are left unread (hint: q.qsize())
+    assert threshold == pytest.approx(0.005, abs=0.0005)
+    assert q.qsize() == 5

@@ -62,3 +62,32 @@ def record_until_silence(path: str) -> None:
     audio_data = np.concatenate(blocks, axis=0)
     write(path, SAMPLE_RATE, audio_data)
     print(f"Recording saved to {path}")
+
+def drain_queue(q: queue.Queue) -> None:
+    """Drain all items from the given queue."""
+    while not q.empty():
+        try:
+            q.get_nowait()
+        except queue.Empty:
+            break
+
+def record_from_queue(q: queue.Queue, threshold: float) -> np.ndarray:
+    audio_blocks = []
+    detector = EndpointDetector(threshold)
+    while True:
+        block = q.get()
+        audio_blocks.append(block)
+        rms = block_rms(block)
+        if detector.update(rms, BLOCK_SECONDS):
+            break
+    return np.concatenate(audio_blocks, axis=0)
+
+def calibrate_from_queue(q: queue.Queue) -> float:
+    readings = []
+    for i in range(CALIBRATION_BLOCKS):
+        block = q.get()
+        # if this is past the startup blocks (i >= SKIP_BLOCKS),
+        # add the block's loudness to readings
+        if i >= SKIP_BLOCKS:
+            readings.append(block_rms(block))
+    return compute_threshold(readings)
