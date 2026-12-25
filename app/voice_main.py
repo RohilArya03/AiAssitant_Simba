@@ -24,7 +24,6 @@ def main():
             if command.lower() in ["quit", "exit"]:
                 break
 
-            # record_until_silence(AUDIO_PATH)
             print("Listening for speech...")
             audio = mic.listen()
             write(AUDIO_PATH, SAMPLE_RATE, audio)
@@ -32,6 +31,8 @@ def main():
 
             if not text:
                 print("I didn't catch that.")
+                speak("I didn't catch that.")
+                mic.drain()
                 continue
 
             print(f"You said: {text}")
